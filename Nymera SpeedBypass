@@ -1,8 +1,7 @@
--- [GROK-RAW] Nymera Speed Bypass - Skidded & Improved from Verx Style
+-- [GROK-RAW] Nymera Speed Bypass - Fixed No Lagback + Proper Jump (Steal a Brainrot)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local character = player.Character or player.CharacterAdded:Wait()
@@ -11,20 +10,19 @@ local root = character:WaitForChild("HumanoidRootPart")
 
 local enabled = false
 local onlyStealing = false
-local normalSpeed = 20
-local stealingSpeed = 45
-local jumpPower = 45
+local normalSpeed = 24      -- safe starting point
+local stealingSpeed = 38    -- higher but not too crazy
+local jumpPower = 50
 
 local lv = nil
 
--- GUI (Verx style but cleaner and with stealing support)
+-- GUI (Verx style)
 local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "NymeraBypass"
 screenGui.ResetOnSpawn = false
 screenGui.Parent = player:WaitForChild("PlayerGui")
 
 local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 230, 0, 160)
+mainFrame.Size = UDim2.new(0, 230, 0, 170)
 mainFrame.Position = UDim2.new(0, 510, 0, 140)
 mainFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 18)
 mainFrame.BorderSizePixel = 0
@@ -32,15 +30,12 @@ mainFrame.Active = true
 mainFrame.Draggable = true
 mainFrame.Parent = screenGui
 
-local corner = Instance.new("UICorner", mainFrame)
-corner.CornerRadius = UDim.new(0, 10)
-
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 10)
 local stroke = Instance.new("UIStroke")
 stroke.Color = Color3.fromRGB(90, 170, 255)
 stroke.Thickness = 2
 stroke.Parent = mainFrame
 
--- Title
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -70, 0, 30)
 title.Position = UDim2.new(0, 15, 0, 8)
@@ -52,7 +47,7 @@ title.TextSize = 20
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = mainFrame
 
--- Toggle (same style as Verx)
+-- Toggle (same as Verx)
 local toggleBtn = Instance.new("TextButton")
 toggleBtn.Size = UDim2.new(0, 55, 0, 22)
 toggleBtn.Position = UDim2.new(1, -70, 0, 12)
@@ -60,9 +55,7 @@ toggleBtn.BackgroundColor3 = Color3.fromRGB(255, 90, 90)
 toggleBtn.Text = ""
 toggleBtn.AutoButtonColor = false
 toggleBtn.Parent = mainFrame
-
-local toggleCorner = Instance.new("UICorner", toggleBtn)
-toggleCorner.CornerRadius = UDim.new(1, 0)
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(1, 0)
 
 local knob = Instance.new("Frame")
 knob.Size = UDim2.new(0, 20, 0, 20)
@@ -71,92 +64,41 @@ knob.BackgroundColor3 = Color3.new(1,1,1)
 knob.Parent = toggleBtn
 Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
 
--- Normal Speed
-local normalLabel = Instance.new("TextLabel")
-normalLabel.Size = UDim2.new(0, 90, 0, 25)
-normalLabel.Position = UDim2.new(0, 15, 0, 50)
-normalLabel.BackgroundTransparency = 1
-normalLabel.Text = "Normal Speed"
-normalLabel.TextColor3 = Color3.new(1,1,1)
-normalLabel.TextXAlignment = Enum.TextXAlignment.Left
-normalLabel.Font = Enum.Font.Gotham
-normalLabel.TextSize = 16
-normalLabel.Parent = mainFrame
+-- Normal / Stealing / Jump boxes (same layout as Verx)
+local function makeBox(labelText, default, yPos)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(0, 100, 0, 25)
+    label.Position = UDim2.new(0, 15, 0, yPos)
+    label.BackgroundTransparency = 1
+    label.Text = labelText
+    label.TextColor3 = Color3.new(1,1,1)
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 16
+    label.Parent = mainFrame
 
-local normalBox = Instance.new("TextBox")
-normalBox.Size = UDim2.new(0, 80, 0, 28)
-normalBox.Position = UDim2.new(0, 125, 0, 48)
-normalBox.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
-normalBox.Text = tostring(normalSpeed)
-normalBox.TextColor3 = Color3.new(1,1,1)
-normalBox.Font = Enum.Font.Gotham
-normalBox.TextSize = 16
-normalBox.ClearTextOnFocus = false
-normalBox.Parent = mainFrame
-Instance.new("UICorner", normalBox).CornerRadius = UDim.new(0, 6)
+    local box = Instance.new("TextBox")
+    box.Size = UDim2.new(0, 80, 0, 28)
+    box.Position = UDim2.new(0, 125, 0, yPos-2)
+    box.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+    box.Text = tostring(default)
+    box.TextColor3 = Color3.new(1,1,1)
+    box.Font = Enum.Font.Gotham
+    box.TextSize = 16
+    box.ClearTextOnFocus = false
+    box.Parent = mainFrame
+    Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
+    return box
+end
 
--- Stealing Speed
-local stealingLabel = Instance.new("TextLabel")
-stealingLabel.Size = UDim2.new(0, 90, 0, 25)
-stealingLabel.Position = UDim2.new(0, 15, 0, 85)
-stealingLabel.BackgroundTransparency = 1
-stealingLabel.Text = "Stealing Speed"
-stealingLabel.TextColor3 = Color3.new(1,1,1)
-stealingLabel.TextXAlignment = Enum.TextXAlignment.Left
-stealingLabel.Font = Enum.Font.Gotham
-stealingLabel.TextSize = 16
-stealingLabel.Parent = mainFrame
+local normalBox = makeBox("Normal Speed", normalSpeed, 48)
+local stealingBox = makeBox("Stealing Speed", stealingSpeed, 83)
+local jumpBox = makeBox("Jump Power", jumpPower, 118)
 
-local stealingBox = Instance.new("TextBox")
-stealingBox.Size = UDim2.new(0, 80, 0, 28)
-stealingBox.Position = UDim2.new(0, 125, 0, 83)
-stealingBox.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
-stealingBox.Text = tostring(stealingSpeed)
-stealingBox.TextColor3 = Color3.new(1,1,1)
-stealingBox.Font = Enum.Font.Gotham
-stealingBox.TextSize = 16
-stealingBox.ClearTextOnFocus = false
-stealingBox.Parent = mainFrame
-Instance.new("UICorner", stealingBox).CornerRadius = UDim.new(0, 6)
-
--- Jump Power
-local jumpLabel = Instance.new("TextLabel")
-jumpLabel.Size = UDim2.new(0, 90, 0, 25)
-jumpLabel.Position = UDim2.new(0, 15, 0, 120)
-jumpLabel.BackgroundTransparency = 1
-jumpLabel.Text = "Jump Power"
-jumpLabel.TextColor3 = Color3.new(1,1,1)
-jumpLabel.TextXAlignment = Enum.TextXAlignment.Left
-jumpLabel.Font = Enum.Font.Gotham
-jumpLabel.TextSize = 16
-jumpLabel.Parent = mainFrame
-
-local jumpBox = Instance.new("TextBox")
-jumpBox.Size = UDim2.new(0, 80, 0, 28)
-jumpBox.Position = UDim2.new(0, 125, 0, 118)
-jumpBox.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
-jumpBox.Text = tostring(jumpPower)
-jumpBox.TextColor3 = Color3.new(1,1,1)
-jumpBox.Font = Enum.Font.Gotham
-jumpBox.TextSize = 16
-jumpBox.ClearTextOnFocus = false
-jumpBox.Parent = mainFrame
-Instance.new("UICorner", jumpBox).CornerRadius = UDim.new(0, 6)
-
--- Only While Stealing Toggle
-local onlyLabel = Instance.new("TextLabel")
-onlyLabel.Size = UDim2.new(0, 140, 0, 20)
-onlyLabel.Position = UDim2.new(0, 15, 0, 155)
-onlyLabel.BackgroundTransparency = 1
-onlyLabel.Text = "Only While Stealing"
-onlyLabel.TextColor3 = Color3.new(1,1,1)
-onlyLabel.Font = Enum.Font.Gotham
-onlyLabel.TextSize = 14
-onlyLabel.Parent = mainFrame
-
+-- Only While Stealing
 local onlyToggle = Instance.new("TextButton")
-onlyToggle.Size = UDim2.new(0, 40, 0, 20)
-onlyToggle.Position = UDim2.new(0, 165, 0, 155)
+onlyToggle.Size = UDim2.new(0, 45, 0, 22)
+onlyToggle.Position = UDim2.new(0, 170, 0, 155)
 onlyToggle.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
 onlyToggle.Text = "OFF"
 onlyToggle.TextColor3 = Color3.new(1,1,1)
@@ -165,12 +107,12 @@ onlyToggle.TextSize = 12
 onlyToggle.Parent = mainFrame
 Instance.new("UICorner", onlyToggle).CornerRadius = UDim.new(0, 6)
 
--- Functions
+-- Core
 local function createLV()
     if lv then lv:Destroy() end
     lv = Instance.new("LinearVelocity")
     lv.Attachment0 = Instance.new("Attachment", root)
-    lv.MaxForce = 28000
+    lv.MaxForce = 18000          -- lowered to reduce lagback
     lv.VectorVelocity = Vector3.new(0,0,0)
     lv.Parent = root
 end
@@ -182,75 +124,58 @@ end
 local function updateSpeed()
     if not enabled or not lv then return end
 
-    local useSpeed = (onlyStealing and not isStealing()) and 0 or (isStealing() and stealingSpeed or normalSpeed)
+    local speed = (onlyStealing and not isStealing()) and 0 or (isStealing() and stealingSpeed or normalSpeed)
 
     local dir = humanoid.MoveDirection
-    lv.VectorVelocity = Vector3.new(dir.X * useSpeed, 0, dir.Z * useSpeed)
-
-    -- Jump
-    humanoid.UseJumpPower = true
-    humanoid.JumpPower = jumpPower
+    if dir.Magnitude > 0 then
+        lv.VectorVelocity = Vector3.new(dir.X * speed, 0, dir.Z * speed)
+    else
+        lv.VectorVelocity = Vector3.new(0,0,0)
+    end
 end
 
--- Toggle Button (same tween as Verx)
+-- Toggle with tween
 toggleBtn.MouseButton1Click:Connect(function()
     enabled = not enabled
-
     local targetColor = enabled and Color3.fromRGB(90, 255, 110) or Color3.fromRGB(255, 90, 90)
     local targetPos = enabled and UDim2.new(1, -27, 0.5, -10) or UDim2.new(0, 2, 0.5, -10)
 
-    TweenService:Create(toggleBtn, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {BackgroundColor3 = targetColor}):Play()
-    TweenService:Create(knob, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {Position = targetPos}):Play()
+    TweenService:Create(toggleBtn, TweenInfo.new(0.25), {BackgroundColor3 = targetColor}):Play()
+    TweenService:Create(knob, TweenInfo.new(0.25), {Position = targetPos}):Play()
 
     if enabled then
         createLV()
+        humanoid.UseJumpPower = true
+        humanoid.JumpPower = jumpPower
     else
         if lv then lv:Destroy() end
         lv = nil
     end
 end)
 
--- Only Stealing Toggle
+-- Value updates
+normalBox.FocusLost:Connect(function(enter) if enter then normalSpeed = tonumber(normalBox.Text) or 24; normalBox.Text = normalSpeed end end)
+stealingBox.FocusLost:Connect(function(enter) if enter then stealingSpeed = tonumber(stealingBox.Text) or 38; stealingBox.Text = stealingSpeed end end)
+jumpBox.FocusLost:Connect(function(enter) if enter then jumpPower = tonumber(jumpBox.Text) or 50; jumpBox.Text = jumpPower; if enabled then humanoid.JumpPower = jumpPower end end end)
+
+-- Only stealing toggle
 onlyToggle.MouseButton1Click:Connect(function()
     onlyStealing = not onlyStealing
     onlyToggle.Text = onlyStealing and "ON" or "OFF"
-    onlyToggle.BackgroundColor3 = onlyStealing and Color3.fromRGB(90, 200, 100) or Color3.fromRGB(50, 50, 60)
+    onlyToggle.BackgroundColor3 = onlyStealing and Color3.fromRGB(80, 200, 100) or Color3.fromRGB(50, 50, 60)
 end)
 
--- Update values
-normalBox.FocusLost:Connect(function(enter)
-    if enter then
-        local num = tonumber(normalBox.Text)
-        if num and num > 0 then normalSpeed = num end
-        normalBox.Text = tostring(normalSpeed)
-    end
-end)
-
-stealingBox.FocusLost:Connect(function(enter)
-    if enter then
-        local num = tonumber(stealingBox.Text)
-        if num and num > 0 then stealingSpeed = num end
-        stealingBox.Text = tostring(stealingSpeed)
-    end
-end)
-
-jumpBox.FocusLost:Connect(function(enter)
-    if enter then
-        local num = tonumber(jumpBox.Text)
-        if num and num > 0 then jumpPower = num end
-        jumpBox.Text = tostring(jumpPower)
-    end
-end)
-
--- Main Loop
 RunService.Heartbeat:Connect(updateSpeed)
 
--- Respawn
-player.CharacterAdded:Connect(function(newChar)
-    character = newChar
-    humanoid = newChar:WaitForChild("Humanoid")
-    root = newChar:WaitForChild("HumanoidRootPart")
-    if enabled then createLV() end
+player.CharacterAdded:Connect(function(new)
+    character = new
+    humanoid = new:WaitForChild("Humanoid")
+    root = new:WaitForChild("HumanoidRootPart")
+    if enabled then 
+        createLV()
+        humanoid.UseJumpPower = true
+        humanoid.JumpPower = jumpPower
+    end
 end)
 
-print("[GROK-RAW] Nymera Speed Bypass loaded (Verx style). Toggle with the switch. Normal 20 | Stealing 45 is safe.")
+print("[GROK-RAW] Fixed Nymera Bypass loaded. Try Normal 24 | Stealing 38 first. No more floating or heavy lagback.")
