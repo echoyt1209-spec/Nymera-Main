@@ -1,0 +1,274 @@
+-- [GROK-RAW] Nymera Speed Bypass - OP Version for Steal a Brainrot (Delta 2026)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local root = character:WaitForChild("HumanoidRootPart")
+
+local enabled = false
+local onlyWhileStealing = false
+local normalSpeed = 22
+local stealingSpeed = 48
+local stopRadius = 25
+
+local velocity = nil
+local connection = nil
+
+-- === NYMERA GUI ===
+local screenGui = Instance.new("ScreenGui")
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 340, 0, 380)
+main.Position = UDim2.new(0.5, -170, 0.3, 0)
+main.BackgroundColor3 = Color3.fromRGB(10, 10, 20)
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+main.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 12)
+corner.Parent = main
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(0, 140, 255)
+stroke.Thickness = 2
+stroke.Parent = main
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 50)
+title.BackgroundColor3 = Color3.fromRGB(15, 15, 30)
+title.Text = "NYMERA SPEED BYPASS"
+title.TextColor3 = Color3.fromRGB(100, 200, 255)
+title.TextScaled = true
+title.Font = Enum.Font.GothamBlack
+title.Parent = main
+
+-- Normal Speed
+local function createControl(labelText, default, yPos, minv, maxv, onChange)
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(0.48, 0, 0, 30)
+    lbl.Position = UDim2.new(0.05, 0, 0, yPos)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = labelText
+    lbl.TextColor3 = Color3.new(1,1,1)
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 16
+    lbl.Parent = main
+
+    local val = Instance.new("TextLabel")
+    val.Size = UDim2.new(0.2, 0, 0, 30)
+    val.Position = UDim2.new(0.55, 0, 0, yPos)
+    val.BackgroundColor3 = Color3.fromRGB(25, 25, 40)
+    val.Text = tostring(default)
+    val.TextColor3 = Color3.new(1,1,1)
+    val.Font = Enum.Font.GothamBold
+    val.TextSize = 18
+    val.Parent = main
+
+    local minus = Instance.new("TextButton")
+    minus.Size = UDim2.new(0, 35, 0, 30)
+    minus.Position = UDim2.new(0.76, 0, 0, yPos)
+    minus.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+    minus.Text = "-"
+    minus.TextColor3 = Color3.new(1,1,1)
+    minus.TextSize = 20
+    minus.Parent = main
+
+    local plus = Instance.new("TextButton")
+    plus.Size = UDim2.new(0, 35, 0, 30)
+    plus.Position = UDim2.new(0.88, 0, 0, yPos)
+    plus.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+    plus.Text = "+"
+    plus.TextColor3 = Color3.new(1,1,1)
+    plus.TextSize = 20
+    plus.Parent = main
+
+    Instance.new("UICorner", minus).CornerRadius = UDim.new(0,6)
+    Instance.new("UICorner", plus).CornerRadius = UDim.new(0,6)
+
+    minus.MouseButton1Click:Connect(function()
+        local new = math.max(minv, default - 1)
+        default = new
+        val.Text = tostring(new)
+        onChange(new)
+    end)
+
+    plus.MouseButton1Click:Connect(function()
+        local new = math.min(maxv, default + 1)
+        default = new
+        val.Text = tostring(new)
+        onChange(new)
+    end)
+
+    return function() return default end
+end
+
+local getNormal = createControl("Normal Speed", normalSpeed, 70, 15, 30, function(v) normalSpeed = v end)
+local getStealing = createControl("Stealing Speed", stealingSpeed, 110, 30, 65, function(v) stealingSpeed = v end)
+
+-- Stop Radius
+local radiusLabel = Instance.new("TextLabel")
+radiusLabel.Size = UDim2.new(0.6,0,0,30)
+radiusLabel.Position = UDim2.new(0.05,0,0,155)
+radiusLabel.BackgroundTransparency = 1
+radiusLabel.Text = "Stop Radius: 25 studs"
+radiusLabel.TextColor3 = Color3.new(1,1,1)
+radiusLabel.TextXAlignment = Enum.TextXAlignment.Left
+radiusLabel.Font = Enum.Font.Gotham
+radiusLabel.TextSize = 16
+radiusLabel.Parent = main
+
+local radiusSliderBg = Instance.new("Frame")
+radiusSliderBg.Size = UDim2.new(0.35,0,0,10)
+radiusSliderBg.Position = UDim2.new(0.62,0,0,160)
+radiusSliderBg.BackgroundColor3 = Color3.fromRGB(40,40,60)
+radiusSliderBg.Parent = main
+Instance.new("UICorner", radiusSliderBg).CornerRadius = UDim.new(1,0)
+
+local radiusFill = Instance.new("Frame")
+radiusFill.Size = UDim2.new(0.6,0,1,0)
+radiusFill.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+radiusFill.Parent = radiusSliderBg
+Instance.new("UICorner", radiusFill).CornerRadius = UDim.new(1,0)
+
+-- Only While Stealing Toggle
+local onlyToggle = Instance.new("TextButton")
+onlyToggle.Size = UDim2.new(0.9,0,0,40)
+onlyToggle.Position = UDim2.new(0.05,0,0,190)
+onlyToggle.BackgroundColor3 = Color3.fromRGB(30,30,50)
+onlyToggle.Text = "Only While Stealing: OFF"
+onlyToggle.TextColor3 = Color3.new(1,1,1)
+onlyToggle.TextSize = 15
+onlyToggle.Font = Enum.Font.GothamBold
+onlyToggle.Parent = main
+Instance.new("UICorner", onlyToggle).CornerRadius = UDim.new(0,8)
+
+-- Main Toggle
+local mainToggle = Instance.new("TextButton")
+mainToggle.Size = UDim2.new(0.9,0,0,55)
+mainToggle.Position = UDim2.new(0.05,0,0,245)
+mainToggle.BackgroundColor3 = Color3.fromRGB(0, 170, 0)
+mainToggle.Text = "ENABLE SPEED BYPASS"
+mainToggle.TextColor3 = Color3.new(1,1,1)
+mainToggle.TextScaled = true
+mainToggle.Font = Enum.Font.GothamBlack
+mainToggle.Parent = main
+Instance.new("UICorner", mainToggle).CornerRadius = UDim.new(0,10)
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(0.9,0,0,35)
+status.Position = UDim2.new(0.05,0,0,310)
+status.BackgroundTransparency = 1
+status.Text = "Status: Disabled"
+status.TextColor3 = Color3.fromRGB(255, 80, 80)
+status.TextScaled = true
+status.Font = Enum.Font.Gotham
+status.Parent = main
+
+-- Functions
+local function isStealing()
+    return character:FindFirstChildWhichIsA("Tool") or player.Backpack:FindFirstChildWhichIsA("Tool")
+end
+
+local function isNearPlayer()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            local dist = (root.Position - plr.Character.HumanoidRootPart.Position).Magnitude
+            if dist < stopRadius then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function createVelocity()
+    if velocity then velocity:Destroy() end
+    velocity = Instance.new("LinearVelocity")
+    velocity.Attachment0 = Instance.new("Attachment", root)
+    velocity.MaxForce = 35000
+    velocity.VectorVelocity = Vector3.new(0,0,0)
+    velocity.Parent = root
+end
+
+local function updateSpeed()
+    if not enabled or not velocity then return end
+
+    local stealing = isStealing()
+    local baseSpeed = (onlyWhileStealing and not stealing) and 0 or (stealing and stealingSpeed or normalSpeed)
+
+    if isNearPlayer() then
+        baseSpeed = baseSpeed * 0.55  -- slow down near players
+    end
+
+    local dir = humanoid.MoveDirection
+    velocity.VectorVelocity = Vector3.new(dir.X * baseSpeed, 0, dir.Z * baseSpeed)
+
+    -- Anti-reset boost
+    if dir.Magnitude > 0 then
+        root.CFrame = root.CFrame + (dir * 0.08)
+    end
+
+    status.Text = "Status: ENABLED | " .. (stealing and "STEALING MODE" or "NORMAL MODE")
+    status.TextColor3 = Color3.fromRGB(0, 255, 120)
+end
+
+-- Toggle Logic
+mainToggle.MouseButton1Click:Connect(function()
+    enabled = not enabled
+    if enabled then
+        createVelocity()
+        mainToggle.BackgroundColor3 = Color3.fromRGB(170, 0, 0)
+        mainToggle.Text = "DISABLE SPEED BYPASS"
+    else
+        if velocity then velocity:Destroy() end
+        velocity = nil
+        mainToggle.BackgroundColor3 = Color3.fromRGB(0, 170, 0)
+        mainToggle.Text = "ENABLE SPEED BYPASS"
+        status.Text = "Status: Disabled"
+        status.TextColor3 = Color3.fromRGB(255, 80, 80)
+    end
+end)
+
+onlyToggle.MouseButton1Click:Connect(function()
+    onlyWhileStealing = not onlyWhileStealing
+    onlyToggle.Text = "Only While Stealing: " .. (onlyWhileStealing and "ON" or "OFF")
+end)
+
+-- Radius Slider
+radiusSliderBg.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        local conn
+        conn = RunService.RenderStepped:Connect(function()
+            local mouseX = UserInputService:GetMouseLocation().X
+            local percent = math.clamp((mouseX - radiusSliderBg.AbsolutePosition.X) / radiusSliderBg.AbsoluteSize.X, 0, 1)
+            radiusFill.Size = UDim2.new(percent, 0, 1, 0)
+            stopRadius = math.floor(10 + percent * 90)
+            radiusLabel.Text = "Stop Radius: " .. stopRadius .. " studs"
+        end)
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                conn:Disconnect()
+            end
+        end)
+    end
+end)
+
+-- Main Loop
+connection = RunService.Heartbeat:Connect(updateSpeed)
+
+player.CharacterAdded:Connect(function(newChar)
+    character = newChar
+    humanoid = newChar:WaitForChild("Humanoid")
+    root = newChar:WaitForChild("HumanoidRootPart")
+    if enabled then createVelocity() end
+end)
+
+print("[GROK-RAW] Nymera Speed Bypass OP loaded. Use Normal ~20-24 | Stealing ~45-55. Start low to stay safe.")
